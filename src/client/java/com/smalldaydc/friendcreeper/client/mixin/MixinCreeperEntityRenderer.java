@@ -37,35 +37,36 @@ public class MixinCreeperEntityRenderer {
                                                     CallbackInfo ci) {
         ITamedCreeper tc = (ITamedCreeper) (Object) entity;
         IFriendCreeperRenderState fcState = (IFriendCreeperRenderState) state;
-        fcState.friendcreeper$setTamed(tc.friendcreeper$isTamed());
+        boolean tamed = tc.friendcreeper$isTamed();
+        fcState.friendcreeper$setTamed(tamed);
         fcState.friendcreeper$setSitting(tc.friendcreeper$isSitting());
 
-        boolean lowHealth = entity.getHealth() / entity.getMaxHealth() < FriendCreeperMod.LOW_HEALTH_THRESHOLD;
+        boolean lowHealth = FriendCreeperMod.isLowHealth(entity);
         fcState.friendcreeper$setLowHealth(lowHealth);
         fcState.friendcreeper$setHasTarget(tc.friendcreeper$hasTarget());
         fcState.friendcreeper$setFleeing(tc.friendcreeper$isFleeing());
 
-        if (tc.friendcreeper$isTamed()) {
-            FriendCreeperConfig config = FriendCreeperConfig.get();
-            // Show wither rose when low health (if enabled), poppy otherwise
-            ItemStack flowerStack = (config.witherRoseOnLowHealth && lowHealth)
-                    ? WITHER_ROSE_STACK : POPPY_STACK;
-            Minecraft.getInstance().getItemModelResolver()
-                    .updateForNonLiving(fcState.friendcreeper$getPoppyRenderState(),
-                            flowerStack, ItemDisplayContext.GROUND, entity);
-
-            // Update fish render state
-            ItemStack heldFish = tc.friendcreeper$getHeldFish();
-            if (!heldFish.isEmpty()) {
-                Minecraft.getInstance().getItemModelResolver()
-                        .updateForNonLiving(fcState.friendcreeper$getFishRenderState(),
-                                heldFish, ItemDisplayContext.GROUND, entity);
-            } else {
-                fcState.friendcreeper$getFishRenderState().clear();
-            }
-        } else {
+        if (!tamed) {
             fcState.friendcreeper$getPoppyRenderState().clear();
             fcState.friendcreeper$getFishRenderState().clear();
+            return;
+        }
+
+        FriendCreeperConfig config = FriendCreeperConfig.get();
+        if (config.renderPoppy) {
+            ItemStack flower = config.witherRoseOnLowHealth && lowHealth ? WITHER_ROSE_STACK : POPPY_STACK;
+            Minecraft.getInstance().getItemModelResolver().updateForNonLiving(
+                    fcState.friendcreeper$getPoppyRenderState(), flower, ItemDisplayContext.GROUND, entity);
+        } else {
+            fcState.friendcreeper$getPoppyRenderState().clear();
+        }
+
+        ItemStack fish = tc.friendcreeper$getHeldFish();
+        if (fish.isEmpty()) {
+            fcState.friendcreeper$getFishRenderState().clear();
+        } else {
+            Minecraft.getInstance().getItemModelResolver().updateForNonLiving(
+                    fcState.friendcreeper$getFishRenderState(), fish, ItemDisplayContext.GROUND, entity);
         }
     }
 

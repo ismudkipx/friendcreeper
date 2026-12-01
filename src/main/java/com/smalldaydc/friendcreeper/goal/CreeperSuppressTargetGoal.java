@@ -27,11 +27,6 @@ public class CreeperSuppressTargetGoal extends Goal {
     }
 
     @Override
-    public boolean canContinueToUse() {
-        return canUse();
-    }
-
-    @Override
     public void tick() {
         LivingEntity target = creeper.getTarget();
         if (target == null) return;

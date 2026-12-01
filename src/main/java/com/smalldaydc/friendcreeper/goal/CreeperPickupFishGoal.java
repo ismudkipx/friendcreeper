@@ -1,6 +1,5 @@
 package com.smalldaydc.friendcreeper.goal;
 
-import com.smalldaydc.friendcreeper.FriendCreeperConfig;
 import com.smalldaydc.friendcreeper.FriendCreeperMod;
 import com.smalldaydc.friendcreeper.ITamedCreeper;
 import java.util.EnumSet;
@@ -9,7 +8,6 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 
 public class CreeperPickupFishGoal extends Goal {
@@ -31,19 +29,12 @@ public class CreeperPickupFishGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        ITamedCreeper tc = asTamed();
-        if (!tc.friendcreeper$isTamed()) return false;
-        if (tc.friendcreeper$isSitting()) return false;
-        if (!tc.friendcreeper$getHeldFish().isEmpty()) return false;
-        if (!FriendCreeperConfig.get().feedOwnerCat) return false;
-        if (FriendCreeperConfig.get().afraidOfCats) return false;
-        if (creeper.getHealth() / creeper.getMaxHealth() < FriendCreeperMod.LOW_HEALTH_THRESHOLD) return false;
-        if (creeper.getTarget() != null && creeper.getTarget().isAlive()) return false;
+        if (!asTamed().friendcreeper$getHeldFish().isEmpty()) return false;
+        if (!FriendCreeperMod.canStartFeedingOwnerCat(creeper)) return false;
 
-        // Only pick up fish when there is a nearby reachable hurt cat belonging to the same owner
-        if (FriendCreeperMod.findNearestReachableHurtOwnerCat(creeper) == null) return false;
-
-        targetFish = findNearestReachableFish();
+        List<ItemEntity> fish = findNearbyFish();
+        if (fish.isEmpty() || FriendCreeperMod.findNearestReachableHurtOwnerCat(creeper) == null) return false;
+        targetFish = FriendCreeperMod.findNearestReachable(creeper, fish);
         return targetFish != null;
     }
 
@@ -79,9 +70,7 @@ public class CreeperPickupFishGoal extends Goal {
         }
 
         // Vanilla-style pickup: bounding box overlap with pickup reach expansion
-        AABB pickupBox = creeper.getBoundingBox().inflate(
-                FriendCreeperMod.INTERACTION_REACH_XZ, FriendCreeperMod.INTERACTION_REACH_Y, FriendCreeperMod.INTERACTION_REACH_XZ);
-        if (pickupBox.intersects(targetFish.getBoundingBox())) {
+        if (FriendCreeperMod.isWithinInteractionReach(creeper, targetFish)) {
             asTamed().friendcreeper$setHeldFish(targetFish.getItem().copyWithCount(1));
             if (targetFish.getItem().getCount() <= 1) {
                 targetFish.discard();
@@ -99,24 +88,11 @@ public class CreeperPickupFishGoal extends Goal {
         creeper.getNavigation().stop();
     }
 
-    private ItemEntity findNearestReachableFish() {
+    private List<ItemEntity> findNearbyFish() {
         AABB searchBox = creeper.getBoundingBox().inflate(FISH_SEARCH_RANGE);
-        List<ItemEntity> items = creeper.level().getEntitiesOfClass(
+        return creeper.level().getEntitiesOfClass(
                 ItemEntity.class, searchBox,
                 item -> item.isAlive()
                         && (item.getItem().is(Items.COD) || item.getItem().is(Items.SALMON)));
-
-        // Sort by distance so we try the closest fish first
-        items.sort((a, b) -> Double.compare(
-                creeper.distanceToSqr(a), creeper.distanceToSqr(b)));
-
-        for (ItemEntity item : items) {
-            // Pre-check path reachability — findPathTo can return partial paths
-            Path path = creeper.getNavigation().createPath(item, 1);
-            if (path != null && path.canReach()) {
-                return item;
-            }
-        }
-        return null;
     }
 }

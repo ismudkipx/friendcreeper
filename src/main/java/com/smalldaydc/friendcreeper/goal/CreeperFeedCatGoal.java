@@ -1,6 +1,5 @@
 package com.smalldaydc.friendcreeper.goal;
 
-import com.smalldaydc.friendcreeper.FriendCreeperConfig;
 import com.smalldaydc.friendcreeper.FriendCreeperMod;
 import com.smalldaydc.friendcreeper.ITamedCreeper;
 import java.util.EnumSet;
@@ -13,7 +12,6 @@ import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.AABB;
 
 public class CreeperFeedCatGoal extends Goal {
 
@@ -32,14 +30,8 @@ public class CreeperFeedCatGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        ITamedCreeper tc = asTamed();
-        if (!tc.friendcreeper$isTamed()) return false;
-        if (tc.friendcreeper$isSitting()) return false;
-        if (tc.friendcreeper$getHeldFish().isEmpty()) return false;
-        if (!FriendCreeperConfig.get().feedOwnerCat) return false;
-        if (FriendCreeperConfig.get().afraidOfCats) return false;
-        if (creeper.getHealth() / creeper.getMaxHealth() < FriendCreeperMod.LOW_HEALTH_THRESHOLD) return false;
-        if (creeper.getTarget() != null && creeper.getTarget().isAlive()) return false;
+        if (asTamed().friendcreeper$getHeldFish().isEmpty()) return false;
+        if (!FriendCreeperMod.canStartFeedingOwnerCat(creeper)) return false;
 
         targetCat = FriendCreeperMod.findNearestReachableHurtOwnerCat(creeper);
         return targetCat != null;
@@ -79,9 +71,7 @@ public class CreeperFeedCatGoal extends Goal {
         }
 
         // Bounding box overlap + line of sight check for feeding (prevent feeding through walls)
-        AABB feedBox = creeper.getBoundingBox().inflate(
-                FriendCreeperMod.INTERACTION_REACH_XZ, FriendCreeperMod.INTERACTION_REACH_Y, FriendCreeperMod.INTERACTION_REACH_XZ);
-        if (feedBox.intersects(targetCat.getBoundingBox()) && creeper.hasLineOfSight(targetCat)) {
+        if (FriendCreeperMod.isWithinInteractionReach(creeper, targetCat) && creeper.hasLineOfSight(targetCat)) {
             feedCat();
         }
     }

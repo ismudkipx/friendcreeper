@@ -1,6 +1,7 @@
 package com.smalldaydc.friendcreeper.mixin;
 
 import com.smalldaydc.friendcreeper.FriendCreeperConfig;
+import com.smalldaydc.friendcreeper.FriendCreeperMod;
 import com.smalldaydc.friendcreeper.ITamedCreeper;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -37,8 +38,7 @@ public class MixinMobEntity {
         if ((Object) this instanceof Creeper creeper) {
             ITamedCreeper tc = (ITamedCreeper)(Object) creeper;
             if (!tc.friendcreeper$isTamed() && target instanceof Player player
-                    && (player.getMainHandItem().is(Items.GUNPOWDER)
-                        || player.getOffhandItem().is(Items.GUNPOWDER))) {
+                    && FriendCreeperMod.isHoldingGunpowder(player)) {
                 ci.cancel();
             }
         }
@@ -74,14 +74,6 @@ public class MixinMobEntity {
             // Non-owner cannot do other interactions (sit/toggle)
             if (!player.getUUID().equals(tc.friendcreeper$getOwnerUUID())) return;
 
-            // Sneak+right-click → toggle sit (not while in vehicle)
-            if (player.isShiftKeyDown()) {
-                if (!creeper.isPassenger() && !player.level().isClientSide()) tc.friendcreeper$toggleSit();
-                cir.setReturnValue(InteractionResult.SUCCESS);
-                return;
-            }
-
-            // Any other right-click → toggle sit (also prevents usable items from firing, not while in vehicle)
             if (!creeper.isPassenger() && !player.level().isClientSide()) tc.friendcreeper$toggleSit();
             cir.setReturnValue(InteractionResult.SUCCESS);
             return;

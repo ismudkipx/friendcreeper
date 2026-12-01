@@ -29,7 +29,7 @@
 
 ## Building from Source
 ```bash
-git clone https://github.com/smalldayDC/friendcreeper.git
+git clone https://github.com/ismudkipx/friendcreeper.git
 cd friendcreeper
 ./gradlew build
 ```

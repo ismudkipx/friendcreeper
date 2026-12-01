@@ -5,15 +5,18 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -158,36 +161,52 @@ public class FriendCreeperMod implements ModInitializer {
         owner.sendSystemMessage(message);
     }
 
-    /**
-     * Find hurt cats belonging to the same owner within the given range.
-     */
-    private static List<Cat> findHurtOwnerCats(Creeper creeper, double range) {
+    public static boolean isHoldingGunpowder(Player player) {
+        return player.getMainHandItem().is(Items.GUNPOWDER) || player.getOffhandItem().is(Items.GUNPOWDER);
+    }
+
+    public static boolean isLowHealth(LivingEntity entity) {
+        return entity.getHealth() / entity.getMaxHealth() < LOW_HEALTH_THRESHOLD;
+    }
+
+    public static boolean canStartFeedingOwnerCat(Creeper creeper) {
+        ITamedCreeper tc = (ITamedCreeper) creeper;
+        if (!tc.friendcreeper$isTamed() || tc.friendcreeper$isSitting()) return false;
+
+        FriendCreeperConfig config = FriendCreeperConfig.get();
+        LivingEntity target = creeper.getTarget();
+        return config.feedOwnerCat && !config.afraidOfCats && !isLowHealth(creeper)
+                && (target == null || !target.isAlive());
+    }
+
+    public static boolean isWithinInteractionReach(Creeper creeper, Entity target) {
+        return creeper.getBoundingBox().inflate(INTERACTION_REACH_XZ, INTERACTION_REACH_Y, INTERACTION_REACH_XZ)
+                .intersects(target.getBoundingBox());
+    }
+
+    @Nullable
+    public static Cat findNearestReachableHurtOwnerCat(Creeper creeper) {
         UUID ownerUUID = ((ITamedCreeper) creeper).friendcreeper$getOwnerUUID();
-        if (ownerUUID == null) return List.of();
-        AABB searchBox = creeper.getBoundingBox().inflate(range);
-        return creeper.level().getEntitiesOfClass(
-                Cat.class, searchBox,
+        if (ownerUUID == null) return null;
+
+        List<Cat> cats = creeper.level().getEntitiesOfClass(
+                Cat.class, creeper.getBoundingBox().inflate(CAT_SEARCH_RANGE),
                 cat -> cat.isAlive()
                         && cat.isTame()
                         && cat.getOwner() != null
                         && ownerUUID.equals(cat.getOwner().getUUID())
                         && cat.getHealth() < cat.getMaxHealth());
+        return findNearestReachable(creeper, cats);
     }
 
-    /**
-     * Find the nearest reachable hurt cat belonging to the same owner.
-     * Returns null if no reachable hurt cat is found.
-     */
+    /** Tries the candidates in place, nearest first, skipping partial paths. */
     @Nullable
-    public static Cat findNearestReachableHurtOwnerCat(Creeper creeper) {
-        List<Cat> cats = findHurtOwnerCats(creeper, CAT_SEARCH_RANGE);
-        cats.sort((a, b) -> Double.compare(
-                creeper.distanceToSqr(a), creeper.distanceToSqr(b)));
-        for (Cat cat : cats) {
-            Path path = creeper.getNavigation().createPath(cat, 1);
-            if (path != null && path.canReach()) {
-                return cat;
-            }
+    public static <T extends Entity> T findNearestReachable(Creeper creeper, List<T> candidates) {
+        if (candidates.isEmpty()) return null;
+        candidates.sort(Comparator.comparingDouble(creeper::distanceToSqr));
+        for (T candidate : candidates) {
+            Path path = creeper.getNavigation().createPath(candidate, 1);
+            if (path != null && path.canReach()) return candidate;
         }
         return null;
     }
