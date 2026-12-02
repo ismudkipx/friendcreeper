@@ -70,19 +70,13 @@ public class FriendCreeperConfig {
         if (Files.exists(CONFIG_PATH)) {
             try (Reader reader = Files.newBufferedReader(CONFIG_PATH)) {
                 instance = GSON.fromJson(reader, FriendCreeperConfig.class);
-                if (instance == null) {
-                    LOGGER.warn("Empty configuration file; reset to default values.");
-                    instance = new FriendCreeperConfig();
-                } else {
-                    return;
-                }
+                if (instance != null) return;
+                LOGGER.warn("Empty configuration file; reset to default values.");
             } catch (Exception e) {
                 LOGGER.warn("Failed to load configuration file; reset to default values.");
-                instance = new FriendCreeperConfig();
             }
-        } else {
-            instance = new FriendCreeperConfig();
         }
+        instance = new FriendCreeperConfig();
         save();
     }
 

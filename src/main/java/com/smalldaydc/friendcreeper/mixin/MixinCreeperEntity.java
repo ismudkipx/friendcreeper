@@ -1,5 +1,6 @@
 package com.smalldaydc.friendcreeper.mixin;
 
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.smalldaydc.friendcreeper.FriendCreeperConfig;
 import com.smalldaydc.friendcreeper.FriendCreeperMod;
 import com.smalldaydc.friendcreeper.ITamedCreeper;
@@ -29,6 +30,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.GoalSelector;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.animal.feline.Ocelot;
@@ -200,6 +203,16 @@ public abstract class MixinCreeperEntity extends Monster implements ITamedCreepe
 
     // ── Goals ─────────────────────────────────────────────────────────────────
 
+    // Skip the vanilla registrations we replace, leaving goals added by other mods in place.
+    @WrapWithCondition(method = "registerGoals", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/ai/goal/GoalSelector;addGoal(ILnet/minecraft/world/entity/ai/goal/Goal;)V"))
+    private boolean friendcreeper$keepVanillaGoal(GoalSelector selector, int priority, Goal goal) {
+        if (selector == this.targetSelector && priority == 1) {
+            return goal.getClass() != NearestAttackableTargetGoal.class;
+        }
+        return selector != this.goalSelector || priority != 3 || goal.getClass() != AvoidEntityGoal.class;
+    }
+
     @Inject(method = "registerGoals", at = @At("TAIL"))
     private void friendcreeper$initGoals(CallbackInfo ci) {
         Creeper self = (Creeper) (Object) this;
@@ -209,14 +222,12 @@ public abstract class MixinCreeperEntity extends Monster implements ITamedCreepe
         this.goalSelector.addGoal(4, new CreeperFollowOwnerGoal(self));
         this.targetSelector.addGoal(0, new CreeperSuppressTargetGoal(self));
 
-        // Replace vanilla ActiveTargetGoal with one that filters out gunpowder-holding players
-        this.targetSelector.removeAllGoals(goal -> goal instanceof NearestAttackableTargetGoal);
+        // Ignore players holding gunpowder
         this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(self, Player.class, true,
                 (target, world) -> !(target instanceof Player p
                         && FriendCreeperMod.isHoldingGunpowder(p))));
 
-        // Replace vanilla flee goals with conditional ones (respects afraidOfCats config)
-        this.goalSelector.removeAllGoals(goal -> goal instanceof AvoidEntityGoal);
+        // Respect the afraidOfCats setting
         this.goalSelector.addGoal(3, new CreeperAvoidCatGoal<>(self, Ocelot.class));
         this.goalSelector.addGoal(3, new CreeperAvoidCatGoal<>(self, Cat.class));
     }

@@ -29,7 +29,6 @@ public class CreeperSuppressTargetGoal extends Goal {
     @Override
     public void tick() {
         LivingEntity target = creeper.getTarget();
-        if (target == null) return;
 
         // Keep non-player targets (mobs for defending owner/self)
         if (!(target instanceof Player)) return;

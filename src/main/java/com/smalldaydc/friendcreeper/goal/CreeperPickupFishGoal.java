@@ -1,91 +1,47 @@
 package com.smalldaydc.friendcreeper.goal;
 
 import com.smalldaydc.friendcreeper.FriendCreeperMod;
-import com.smalldaydc.friendcreeper.ITamedCreeper;
-import java.util.EnumSet;
 import java.util.List;
-import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 
-public class CreeperPickupFishGoal extends Goal {
+public class CreeperPickupFishGoal extends CreeperCatFeedingGoal<ItemEntity> {
 
     private static final double FISH_SEARCH_RANGE = 10.0;
 
-    private final Creeper creeper;
-    private ItemEntity targetFish;
-    private int updateCountdownTicks;
-
     public CreeperPickupFishGoal(Creeper creeper) {
-        this.creeper = creeper;
-        this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
-    }
-
-    private ITamedCreeper asTamed() {
-        return (ITamedCreeper) (Object) creeper;
+        super(creeper);
     }
 
     @Override
     public boolean canUse() {
-        if (!asTamed().friendcreeper$getHeldFish().isEmpty()) return false;
+        if (!tamed.friendcreeper$getHeldFish().isEmpty()) return false;
         if (!FriendCreeperMod.canStartFeedingOwnerCat(creeper)) return false;
 
         List<ItemEntity> fish = findNearbyFish();
         if (fish.isEmpty() || FriendCreeperMod.findNearestReachableHurtOwnerCat(creeper) == null) return false;
-        targetFish = FriendCreeperMod.findNearestReachable(creeper, fish);
-        return targetFish != null;
+        target = FriendCreeperMod.findNearestReachable(creeper, fish);
+        return target != null;
     }
 
     @Override
     public boolean canContinueToUse() {
-        if (targetFish == null || !targetFish.isAlive()) return false;
-        if (!asTamed().friendcreeper$isTamed()) return false;
-        if (asTamed().friendcreeper$isSitting()) return false;
-        if (!asTamed().friendcreeper$getHeldFish().isEmpty()) return false;
-        if (creeper.getTarget() != null && creeper.getTarget().isAlive()) return false;
-        return true;
+        return super.canContinueToUse() && tamed.friendcreeper$getHeldFish().isEmpty();
     }
 
     @Override
-    public void start() {
-        this.updateCountdownTicks = 0;
-    }
-
-    @Override
-    public void tick() {
-        if (targetFish == null || !targetFish.isAlive()) return;
-
-        creeper.getLookControl().setLookAt(targetFish, 10.0f, creeper.getMaxHeadXRot());
-
-        if (--this.updateCountdownTicks <= 0 || creeper.getNavigation().isDone()) {
-            this.updateCountdownTicks = this.adjustedTickDelay(10);
-            boolean pathFound = creeper.getNavigation().moveTo(targetFish, FriendCreeperMod.INTERACTION_MOVE_SPEED);
-            if (!pathFound) {
-                // Path became invalid mid-travel, give up immediately
-                targetFish = null;
-                return;
-            }
+    protected void interact() {
+        ItemStack fish = target.getItem();
+        tamed.friendcreeper$setHeldFish(fish.copyWithCount(1));
+        if (fish.getCount() <= 1) {
+            target.discard();
+        } else {
+            target.setItem(fish.copyWithCount(fish.getCount() - 1));
         }
-
-        // Vanilla-style pickup: bounding box overlap with pickup reach expansion
-        if (FriendCreeperMod.isWithinInteractionReach(creeper, targetFish)) {
-            asTamed().friendcreeper$setHeldFish(targetFish.getItem().copyWithCount(1));
-            if (targetFish.getItem().getCount() <= 1) {
-                targetFish.discard();
-            } else {
-                // Must call setStack() to trigger DataTracker sync to client
-                targetFish.setItem(targetFish.getItem().copyWithCount(targetFish.getItem().getCount() - 1));
-            }
-            targetFish = null;
-        }
-    }
-
-    @Override
-    public void stop() {
-        targetFish = null;
-        creeper.getNavigation().stop();
+        target = null;
     }
 
     private List<ItemEntity> findNearbyFish() {
