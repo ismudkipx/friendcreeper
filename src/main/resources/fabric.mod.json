@@ -38,10 +38,10 @@
   "depends": {
     "fabricloader": ">=0.16.4",
     "fabric-api": "*",
-    "minecraft": "1.21.11"
+    "minecraft": "1.21.1"
   },
   "suggests": {
-    "modmenu": ">=17.0.0",
-    "jade": ">=21.1.6"
+    "modmenu": ">=11.0.5",
+    "jade": ">=15.10.6"
   }
 }

@@ -2,15 +2,14 @@ package com.smalldaydc.friendcreeper.compat.jade;
 
 import com.smalldaydc.friendcreeper.ITamedCreeper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.players.NameAndId;
+import net.minecraft.server.players.GameProfileCache;
 import net.minecraft.world.entity.monster.Creeper;
 import snownee.jade.api.EntityAccessor;
 import snownee.jade.api.IServerDataProvider;
 
-import java.util.Optional;
 import java.util.UUID;
 
 public enum CreeperOwnerDataProvider implements IServerDataProvider<EntityAccessor> {
@@ -40,13 +39,14 @@ public enum CreeperOwnerDataProvider implements IServerDataProvider<EntityAccess
             return;
         }
 
-        // Fall back to NameToIdCache for offline players
-        Optional<NameAndId> entry = server.services().nameToIdCache().get(ownerUUID);
-        entry.ifPresent(e -> data.putString(TAG_OWNER_NAME, e.name()));
+        GameProfileCache cache = server.getProfileCache();
+        if (cache != null) {
+            cache.get(ownerUUID).ifPresent(profile -> data.putString(TAG_OWNER_NAME, profile.getName()));
+        }
     }
 
     @Override
-    public Identifier getUid() {
+    public ResourceLocation getUid() {
         return FriendCreeperJadePlugin.CREEPER_OWNER;
     }
 }

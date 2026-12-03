@@ -2,21 +2,23 @@ package com.smalldaydc.friendcreeper.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import com.smalldaydc.friendcreeper.client.IFriendCreeperRenderState;
+import com.smalldaydc.friendcreeper.ITamedCreeper;
 import com.smalldaydc.friendcreeper.client.mixin.CreeperEntityModelAccessor;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.CreeperModel;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.monster.creeper.CreeperModel;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.client.renderer.entity.state.CreeperRenderState;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 
 @Environment(EnvType.CLIENT)
-public class CreeperFishFeature extends RenderLayer<CreeperRenderState, CreeperModel> {
+public class CreeperFishFeature extends RenderLayer<Creeper, CreeperModel<Creeper>> {
 
     // Creeper head cube: 8×8×8 pixels, from (-4,-8,-4) to (4,0,4) relative to pivot.
     // Front face is at z = -4/16 = -0.25 in head-local space.
@@ -25,20 +27,18 @@ public class CreeperFishFeature extends RenderLayer<CreeperRenderState, CreeperM
     private static final float MOUTH_Z = -0.375f;   // 2px in front of the face surface
 
     public CreeperFishFeature(
-            RenderLayerParent<CreeperRenderState, CreeperModel> context) {
+            RenderLayerParent<Creeper, CreeperModel<Creeper>> context) {
         super(context);
     }
 
     @Override
-    public void submit(PoseStack matrices, SubmitNodeCollector queue,
-                       int light, CreeperRenderState state,
-                       float limbAngle, float limbDistance) {
-
-        IFriendCreeperRenderState fcState = (IFriendCreeperRenderState) state;
-        if (!fcState.friendcreeper$isTamed()) return;
-
-        ItemStackRenderState fishState = fcState.friendcreeper$getFishRenderState();
-        if (fishState.isEmpty()) return;
+    public void render(PoseStack matrices, MultiBufferSource buffers, int light, Creeper creeper,
+                       float limbSwing, float limbSwingAmount, float partialTick, float ageInTicks,
+                       float netHeadYaw, float headPitch) {
+        ITamedCreeper tamed = (ITamedCreeper) creeper;
+        if (!tamed.friendcreeper$isTamed()) return;
+        ItemStack stack = tamed.friendcreeper$getHeldFish();
+        if (stack.isEmpty()) return;
 
         // Get the head model part to render in its local coordinate space
         CreeperEntityModelAccessor modelAcc = (CreeperEntityModelAccessor)(Object) getParentModel();
@@ -56,7 +56,8 @@ public class CreeperFishFeature extends RenderLayer<CreeperRenderState, CreeperM
         matrices.mulPose(Axis.ZP.rotationDegrees(180f));
         matrices.scale(0.4f, 0.4f, 0.4f);
 
-        fishState.submit(matrices, queue, light, OverlayTexture.NO_OVERLAY, state.outlineColor);
+        Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.GROUND, light,
+                OverlayTexture.NO_OVERLAY, matrices, buffers, creeper.level(), creeper.getId());
 
         matrices.popPose();
     }

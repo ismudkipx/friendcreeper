@@ -3,6 +3,7 @@ package com.smalldaydc.friendcreeper.client;
 import com.smalldaydc.friendcreeper.FriendCreeperConfig;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -37,7 +38,7 @@ public class FriendCreeperConfigScreen extends Screen {
 
     private static final Component TITLE = Component.translatable("config.friendcreeper.title");
     private static final Component SEARCH_HINT =
-            Component.translatable("config.friendcreeper.search").withStyle(EditBox.SEARCH_HINT_STYLE);
+            Component.translatable("config.friendcreeper.search").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC);
     private static final int SEARCH_BOX_WIDTH = 200;
     private static final int SEARCH_BOX_HEIGHT = 15;
     private static final Component CATEGORY_GENERAL = Component.translatable("config.friendcreeper.category.general");
@@ -182,7 +183,7 @@ public class FriendCreeperConfigScreen extends Screen {
 
         @Override
         public int getRowWidth() {
-            return ROW_WIDTH;
+            return Math.min(ROW_WIDTH, this.width - 20);
         }
 
         void updateSearch(String query) {
@@ -239,9 +240,10 @@ public class FriendCreeperConfigScreen extends Screen {
         }
 
         @Override
-        public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float partialTick) {
+        public void render(GuiGraphics graphics, int index, int y, int x, int width, int height,
+                           int mouseX, int mouseY, boolean hovered, float partialTick) {
             graphics.drawCenteredString(this.minecraft.font, this.name,
-                    this.getContentX() + this.getContentWidth() / 2, this.getContentY() + 5, 0xFFFFFFFF);
+                    x + width / 2, y + 5, 0xFFFFFFFF);
         }
 
         @Override
@@ -307,10 +309,9 @@ public class FriendCreeperConfigScreen extends Screen {
         }
 
         @Override
-        public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float partialTick) {
-            int x = this.getContentX();
-            int y = this.getContentY();
-            int buttonX = x + this.getContentWidth() - RESET_WIDTH - PADDING - TOGGLE_WIDTH;
+        public void render(GuiGraphics graphics, int index, int y, int x, int width, int height,
+                           int mouseX, int mouseY, boolean hovered, float partialTick) {
+            int buttonX = x + width - RESET_WIDTH - PADDING - TOGGLE_WIDTH;
 
             graphics.drawString(this.minecraft.font, this.option.name(), x, y + 5, 0xFFFFFFFF);
 
@@ -324,7 +325,7 @@ public class FriendCreeperConfigScreen extends Screen {
 
             // Only the option label shows the tooltip, not the buttons.
             if (hovered && mouseX < buttonX) {
-                graphics.setTooltipForNextFrame(this.minecraft.font, this.tooltipLines, mouseX, mouseY);
+                this.minecraft.screen.setTooltipForNextRenderPass(this.tooltipLines);
             }
         }
 

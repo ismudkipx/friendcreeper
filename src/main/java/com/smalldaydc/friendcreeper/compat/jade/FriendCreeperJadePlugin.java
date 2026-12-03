@@ -1,6 +1,6 @@
 package com.smalldaydc.friendcreeper.compat.jade;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.monster.Creeper;
 import snownee.jade.api.IEntityComponentProvider;
 import snownee.jade.api.IWailaClientRegistration;
@@ -11,7 +11,7 @@ import snownee.jade.api.WailaPlugin;
 @WailaPlugin
 public class FriendCreeperJadePlugin implements IWailaPlugin {
 
-    public static final Identifier CREEPER_OWNER = Identifier.fromNamespaceAndPath("friendcreeper", "creeper_owner");
+    public static final ResourceLocation CREEPER_OWNER = ResourceLocation.fromNamespaceAndPath("friendcreeper", "creeper_owner");
 
     @Override
     public void register(IWailaCommonRegistration registration) {

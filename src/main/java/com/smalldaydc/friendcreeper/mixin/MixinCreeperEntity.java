@@ -18,9 +18,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.Optional;
 import java.util.UUID;
-import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -33,16 +32,14 @@ import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.GoalSelector;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
-import net.minecraft.world.entity.animal.feline.Cat;
-import net.minecraft.world.entity.animal.feline.Ocelot;
+import net.minecraft.world.entity.animal.Cat;
+import net.minecraft.world.entity.animal.Ocelot;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 
 @Mixin(Creeper.class)
 public abstract class MixinCreeperEntity extends Monster implements ITamedCreeper {
@@ -224,7 +221,7 @@ public abstract class MixinCreeperEntity extends Monster implements ITamedCreepe
 
         // Ignore players holding gunpowder
         this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(self, Player.class, true,
-                (target, world) -> !(target instanceof Player p
+                target -> !(target instanceof Player p
                         && FriendCreeperMod.isHoldingGunpowder(p))));
 
         // Respect the afraidOfCats setting
@@ -345,13 +342,13 @@ public abstract class MixinCreeperEntity extends Monster implements ITamedCreepe
     // ── NBT ───────────────────────────────────────────────────────────────────
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
-    private void friendcreeper$writeNbt(ValueOutput view, CallbackInfo ci) {
+    private void friendcreeper$writeNbt(CompoundTag view, CallbackInfo ci) {
         view.putBoolean(FriendCreeperMod.NBT_TAMED,    friendcreeper$isTamed());
         view.putBoolean(FriendCreeperMod.NBT_SITTING,  friendcreeper$isSitting());
         view.putInt(    FriendCreeperMod.NBT_ATTEMPTS, friendcreeper$tameAttempts);
         UUID ownerUUID = friendcreeper$getOwnerUUID();
         if (ownerUUID != null) {
-            view.store(FriendCreeperMod.NBT_OWNER, UUIDUtil.CODEC, ownerUUID);
+            view.putUUID(FriendCreeperMod.NBT_OWNER, ownerUUID);
         }
         // Save held fish: 0=none, 1=cod, 2=salmon
         ItemStack fish = friendcreeper$getHeldFish();
@@ -361,17 +358,18 @@ public abstract class MixinCreeperEntity extends Monster implements ITamedCreepe
     }
 
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
-    private void friendcreeper$readNbt(ValueInput view, CallbackInfo ci) {
-        this.entityData.set(FRIENDCREEPER_TAMED, view.getBooleanOr(FriendCreeperMod.NBT_TAMED, false));
-        if (view.getBooleanOr(FriendCreeperMod.NBT_SITTING, false)) {
+    private void friendcreeper$readNbt(CompoundTag view, CallbackInfo ci) {
+        this.entityData.set(FRIENDCREEPER_TAMED, view.getBoolean(FriendCreeperMod.NBT_TAMED));
+        if (view.getBoolean(FriendCreeperMod.NBT_SITTING)) {
             this.entityData.set(FRIENDCREEPER_SITTING, true);
             this.setPose(Pose.CROUCHING);
         }
-        friendcreeper$tameAttempts = view.getIntOr(FriendCreeperMod.NBT_ATTEMPTS, 0);
-        Optional<UUID> ownerOpt = view.read(FriendCreeperMod.NBT_OWNER, UUIDUtil.CODEC);
-        ownerOpt.ifPresent(this::friendcreeper$setOwnerUUID);
+        friendcreeper$tameAttempts = view.getInt(FriendCreeperMod.NBT_ATTEMPTS);
+        if (view.hasUUID(FriendCreeperMod.NBT_OWNER)) {
+            friendcreeper$setOwnerUUID(view.getUUID(FriendCreeperMod.NBT_OWNER));
+        }
         // Load held fish
-        int fishType = view.getIntOr(FriendCreeperMod.NBT_HELD_FISH, 0);
+        int fishType = view.getInt(FriendCreeperMod.NBT_HELD_FISH);
         if (fishType == 1) {
             this.entityData.set(FRIENDCREEPER_HELD_FISH, new ItemStack(Items.COD));
         } else if (fishType == 2) {

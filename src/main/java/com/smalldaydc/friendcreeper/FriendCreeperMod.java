@@ -7,13 +7,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.feline.Cat;
+import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import java.util.Comparator;
@@ -150,7 +150,7 @@ public class FriendCreeperMod implements ModInitializer {
         ITamedCreeper tc = (ITamedCreeper) creeper;
         if (!tc.friendcreeper$isTamed()) return;
         if (!(creeper.level() instanceof ServerLevel world)) return;
-        if (!world.getGameRules().get(GameRules.SHOW_DEATH_MESSAGES)) return;
+        if (!world.getGameRules().getBoolean(GameRules.RULE_SHOWDEATHMESSAGES)) return;
 
         UUID ownerUUID = tc.friendcreeper$getOwnerUUID();
         if (ownerUUID == null) return;

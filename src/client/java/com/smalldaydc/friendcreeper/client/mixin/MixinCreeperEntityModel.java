@@ -1,12 +1,11 @@
 package com.smalldaydc.friendcreeper.client.mixin;
 
-import com.smalldaydc.friendcreeper.client.IFriendCreeperRenderState;
+import com.smalldaydc.friendcreeper.ITamedCreeper;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.Model;
+import net.minecraft.client.model.CreeperModel;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.monster.creeper.CreeperModel;
-import net.minecraft.client.renderer.entity.state.CreeperRenderState;
+import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -33,13 +32,19 @@ public class MixinCreeperEntityModel {
     // and new copies after resource reloads), and a static cache would move the wrong body.
     @Unique private ModelPart friendcreeper$body;
 
-    @Inject(method = "setupAnim", at = @At("TAIL"))
-    private void friendcreeper$applySitPose(CreeperRenderState state, CallbackInfo ci) {
-        if (!((IFriendCreeperRenderState) state).friendcreeper$isSitting()) return;
+    @Unique private boolean friendcreeper$wasSitting;
 
-        if (friendcreeper$body == null) {
-            friendcreeper$body = ((Model<?>) (Object) this).root().getChild("body");
-        }
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void friendcreeper$cacheBody(ModelPart root, CallbackInfo ci) {
+        friendcreeper$body = root.getChild("body");
+    }
+
+    @Inject(method = "setupAnim", at = @At("TAIL"))
+    private void friendcreeper$applySitPose(Entity entity, float limbSwing, float limbSwingAmount,
+                                            float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
+        boolean sitting = entity instanceof ITamedCreeper tamed && tamed.friendcreeper$isSitting();
+        if (!sitting && !friendcreeper$wasSitting) return;
+        friendcreeper$wasSitting = sitting;
 
         CreeperEntityModelAccessor acc = (CreeperEntityModelAccessor)(Object) this;
         ModelPart head       = acc.friendcreeper$getHead();
@@ -49,15 +54,16 @@ public class MixinCreeperEntityModel {
         ModelPart leftHind   = acc.friendcreeper$getLeftHindLeg();
         ModelPart rightHind  = acc.friendcreeper$getRightHindLeg();
 
-        // Sitting pose: head+body sink together; legs fold toward the body and pull in by
-        // Z_EMBED so the seam stays buried inside the body from every angle.
-        head.y += SINK;
-        body.y += SINK;
-
-        leftFront.z += Z_EMBED;
-        rightFront.z += Z_EMBED;
-        leftHind.z -= Z_EMBED;
-        rightHind.z -= Z_EMBED;
+        // The renderer reuses the model. Vanilla animates leg angles but leaves these pivots in place.
+        float sink = sitting ? SINK : 0;
+        float embed = sitting ? Z_EMBED : 0;
+        head.y = head.getInitialPose().y + sink;
+        body.y = body.getInitialPose().y + sink;
+        leftFront.z = leftFront.getInitialPose().z + embed;
+        rightFront.z = rightFront.getInitialPose().z + embed;
+        leftHind.z = leftHind.getInitialPose().z - embed;
+        rightHind.z = rightHind.getInitialPose().z - embed;
+        if (!sitting) return;
         leftFront.xRot  = -SIT_ANGLE;
         rightFront.xRot = -SIT_ANGLE;
         leftHind.xRot   =  SIT_ANGLE;
