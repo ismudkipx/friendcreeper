@@ -12,9 +12,9 @@
 ---
 
 ## Requirements
-- [Fabric Loader](https://github.com/FabricMC/fabric-loader) `>=0.19.3`
-- [Fabric API](https://github.com/FabricMC/fabric-api) `>=0.141.4`
-- Minecraft `1.21.11`
+- [Fabric Loader](https://github.com/FabricMC/fabric-loader) `>=0.19.2`
+- [Fabric API](https://github.com/FabricMC/fabric-api)
+- Minecraft `26.1.x`
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## Building from Source
 ```bash
-git clone https://github.com/smalldayDC/friendcreeper.git
+git clone https://github.com/ismudkipx/friendcreeper.git
 cd friendcreeper
 ./gradlew build
 ```
