@@ -29,6 +29,8 @@
 
 ## Building from Source
 ```bash
+git clone https://github.com/ismudkipx/friendcreeper.git
+cd friendcreeper
 ./gradlew build
 ```
 The compiled jar will be in `build/libs/`.
