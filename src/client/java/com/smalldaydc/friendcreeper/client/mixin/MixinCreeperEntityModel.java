@@ -17,14 +17,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(CreeperModel.class)
 public class MixinCreeperEntityModel {
 
-    // Confirmed from the decompiled vanilla model: body spans Y 6..18 / Z -2..2, legs pivot at
-    // Y=18 with their near edge exactly at the body's Z boundary (front Z=-4, hind Z=4).
-    @Unique private static final float DEF_HEAD_Y = 6f;
-    @Unique private static final float DEF_BODY_Y = 6f;
-    @Unique private static final float DEF_LEG_Y  = 18f;
-    @Unique private static final float DEF_FRONT_LEG_Z = -4f;
-    @Unique private static final float DEF_HIND_LEG_Z  =  4f;
-
     @Unique private static final float SIT_ANGLE = 0.8f;  // leg fold, radians from vertical
     @Unique private static final float SINK      = 2.5f;  // head/body drop for a settled look
 
@@ -43,6 +35,7 @@ public class MixinCreeperEntityModel {
 
     @Inject(method = "setupAnim", at = @At("TAIL"))
     private void friendcreeper$applySitPose(CreeperRenderState state, CallbackInfo ci) {
+        if (!((IFriendCreeperRenderState) state).friendcreeper$isSitting()) return;
 
         if (friendcreeper$body == null) {
             friendcreeper$body = ((Model<?>) (Object) this).root().getChild("body");
@@ -56,31 +49,15 @@ public class MixinCreeperEntityModel {
         ModelPart leftHind   = acc.friendcreeper$getLeftHindLeg();
         ModelPart rightHind  = acc.friendcreeper$getRightHindLeg();
 
-        // Always reset to defaults (model instances are shared)
-        head.y       = DEF_HEAD_Y;
-        body.y       = DEF_BODY_Y;
-        leftFront.y  = DEF_LEG_Y;
-        rightFront.y = DEF_LEG_Y;
-        leftHind.y   = DEF_LEG_Y;
-        rightHind.y  = DEF_LEG_Y;
-        leftFront.z  = DEF_FRONT_LEG_Z;
-        rightFront.z = DEF_FRONT_LEG_Z;
-        leftHind.z   = DEF_HIND_LEG_Z;
-        rightHind.z  = DEF_HIND_LEG_Z;
-        // NOTE: do NOT reset pitch here — vanilla setAngles already set walking animation
-
-        IFriendCreeperRenderState fcState = (IFriendCreeperRenderState) state;
-        if (!fcState.friendcreeper$isSitting()) return;
-
         // Sitting pose: head+body sink together; legs fold toward the body and pull in by
         // Z_EMBED so the seam stays buried inside the body from every angle.
-        head.y = DEF_HEAD_Y + SINK;
-        body.y = DEF_BODY_Y + SINK;
+        head.y += SINK;
+        body.y += SINK;
 
-        leftFront.z  = DEF_FRONT_LEG_Z + Z_EMBED;
-        rightFront.z = DEF_FRONT_LEG_Z + Z_EMBED;
-        leftHind.z   = DEF_HIND_LEG_Z  - Z_EMBED;
-        rightHind.z  = DEF_HIND_LEG_Z  - Z_EMBED;
+        leftFront.z += Z_EMBED;
+        rightFront.z += Z_EMBED;
+        leftHind.z -= Z_EMBED;
+        rightHind.z -= Z_EMBED;
         leftFront.xRot  = -SIT_ANGLE;
         rightFront.xRot = -SIT_ANGLE;
         leftHind.xRot   =  SIT_ANGLE;

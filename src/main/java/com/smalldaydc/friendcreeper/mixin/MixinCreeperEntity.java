@@ -1,8 +1,10 @@
 package com.smalldaydc.friendcreeper.mixin;
 
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.smalldaydc.friendcreeper.FriendCreeperConfig;
 import com.smalldaydc.friendcreeper.FriendCreeperMod;
 import com.smalldaydc.friendcreeper.ITamedCreeper;
+import com.smalldaydc.friendcreeper.goal.CreeperAvoidCatGoal;
 import com.smalldaydc.friendcreeper.goal.CreeperFeedCatGoal;
 import com.smalldaydc.friendcreeper.goal.CreeperFollowOwnerGoal;
 import com.smalldaydc.friendcreeper.goal.CreeperPickupFishGoal;
@@ -28,6 +30,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.GoalSelector;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.animal.feline.Ocelot;
@@ -199,6 +203,16 @@ public abstract class MixinCreeperEntity extends Monster implements ITamedCreepe
 
     // ── Goals ─────────────────────────────────────────────────────────────────
 
+    // Skip the vanilla registrations we replace, leaving goals added by other mods in place.
+    @WrapWithCondition(method = "registerGoals", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/ai/goal/GoalSelector;addGoal(ILnet/minecraft/world/entity/ai/goal/Goal;)V"))
+    private boolean friendcreeper$keepVanillaGoal(GoalSelector selector, int priority, Goal goal) {
+        if (selector == this.targetSelector && priority == 1) {
+            return goal.getClass() != NearestAttackableTargetGoal.class;
+        }
+        return selector != this.goalSelector || priority != 3 || goal.getClass() != AvoidEntityGoal.class;
+    }
+
     @Inject(method = "registerGoals", at = @At("TAIL"))
     private void friendcreeper$initGoals(CallbackInfo ci) {
         Creeper self = (Creeper) (Object) this;
@@ -208,51 +222,14 @@ public abstract class MixinCreeperEntity extends Monster implements ITamedCreepe
         this.goalSelector.addGoal(4, new CreeperFollowOwnerGoal(self));
         this.targetSelector.addGoal(0, new CreeperSuppressTargetGoal(self));
 
-        // Replace vanilla ActiveTargetGoal with one that filters out gunpowder-holding players
-        this.targetSelector.removeAllGoals(goal -> goal instanceof NearestAttackableTargetGoal);
+        // Ignore players holding gunpowder
         this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(self, Player.class, true,
                 (target, world) -> !(target instanceof Player p
-                        && (p.getMainHandItem().is(Items.GUNPOWDER)
-                            || p.getOffhandItem().is(Items.GUNPOWDER)))));
+                        && FriendCreeperMod.isHoldingGunpowder(p))));
 
-        // Replace vanilla flee goals with conditional ones (respects afraidOfCats config)
-        this.goalSelector.removeAllGoals(goal -> goal instanceof AvoidEntityGoal);
-        this.goalSelector.addGoal(3, new AvoidEntityGoal<>(self, Ocelot.class, 6.0F, 1.0, 1.2) {
-            @Override
-            public boolean canUse() {
-                if (friendcreeper$isTamed() && !FriendCreeperConfig.get().afraidOfCats) return false;
-                return super.canUse();
-            }
-            @Override
-            public void start() {
-                super.start();
-                friendcreeper$setFleeing(true);
-            }
-            @Override
-            public void stop() {
-                super.stop();
-                // Don't reset fleeing when sitting — tick check handles it
-                if (!friendcreeper$isSitting()) friendcreeper$setFleeing(false);
-            }
-        });
-        this.goalSelector.addGoal(3, new AvoidEntityGoal<>(self, Cat.class, 6.0F, 1.0, 1.2) {
-            @Override
-            public boolean canUse() {
-                if (friendcreeper$isTamed() && !FriendCreeperConfig.get().afraidOfCats) return false;
-                return super.canUse();
-            }
-            @Override
-            public void start() {
-                super.start();
-                friendcreeper$setFleeing(true);
-            }
-            @Override
-            public void stop() {
-                super.stop();
-                // Don't reset fleeing when sitting — tick check handles it
-                if (!friendcreeper$isSitting()) friendcreeper$setFleeing(false);
-            }
-        });
+        // Respect the afraidOfCats setting
+        this.goalSelector.addGoal(3, new CreeperAvoidCatGoal<>(self, Ocelot.class));
+        this.goalSelector.addGoal(3, new CreeperAvoidCatGoal<>(self, Cat.class));
     }
 
     // ── Tick ─────────────────────────────────────────────────────────────────
@@ -266,8 +243,7 @@ public abstract class MixinCreeperEntity extends Monster implements ITamedCreepe
         // Force-stop fuse when untamed target picks up gunpowder
         if (!friendcreeper$isTamed()
                 && this.getTarget() instanceof Player player
-                && (player.getMainHandItem().is(Items.GUNPOWDER)
-                    || player.getOffhandItem().is(Items.GUNPOWDER))
+                && FriendCreeperMod.isHoldingGunpowder(player)
                 && getSwellDir() > 0) {
             this.setTarget(null);
             setSwellDir(-1);
@@ -282,7 +258,7 @@ public abstract class MixinCreeperEntity extends Monster implements ITamedCreepe
             if (friendcreeper$hurtSoundCooldown > 0) {
                 friendcreeper$hurtSoundCooldown--;
             } else if (FriendCreeperConfig.get().hurtSound
-                    && this.getHealth() / this.getMaxHealth() < FriendCreeperMod.LOW_HEALTH_THRESHOLD) {
+                    && FriendCreeperMod.isLowHealth(this)) {
                 if (this.getRandom().nextInt(300) == 0) {
                     this.level().playLocalSound(
                             this.getX(), this.getY(), this.getZ(),
@@ -297,8 +273,7 @@ public abstract class MixinCreeperEntity extends Monster implements ITamedCreepe
         if (!friendcreeper$isTamed()) {
             // Clear target if current target picked up gunpowder
             if (this.getTarget() instanceof Player player
-                    && (player.getMainHandItem().is(Items.GUNPOWDER)
-                        || player.getOffhandItem().is(Items.GUNPOWDER))) {
+                    && FriendCreeperMod.isHoldingGunpowder(player)) {
                 this.setTarget(null);
             }
 
@@ -320,6 +295,7 @@ public abstract class MixinCreeperEntity extends Monster implements ITamedCreepe
 
         if (target != null && target.isAlive() && this.distanceToSqr(target) > CHASE_RANGE_SQ) {
             this.setTarget(null);
+            target = this.getTarget();
         }
 
         if ((target == null || !target.isAlive()) && getSwellDir() > 0) {
@@ -333,7 +309,7 @@ public abstract class MixinCreeperEntity extends Monster implements ITamedCreepe
 
         // Drop held fish: low health / afraidOfCats / no reachable hurt owner cat nearby
         if (!friendcreeper$getHeldFish().isEmpty()) {
-            boolean lowHealth = this.getHealth() / this.getMaxHealth() < FriendCreeperMod.LOW_HEALTH_THRESHOLD;
+            boolean lowHealth = FriendCreeperMod.isLowHealth(this);
             boolean shouldDrop = lowHealth || FriendCreeperConfig.get().afraidOfCats;
 
             // Check for nearby reachable hurt owner cat every 20 ticks (1 second) to reduce overhead

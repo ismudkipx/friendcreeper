@@ -18,9 +18,4 @@ public class CreeperSitGoal extends Goal {
     public boolean canUse() {
         return ((ITamedCreeper)(Object) creeper).friendcreeper$isSitting();
     }
-
-    @Override
-    public boolean canContinueToUse() {
-        return ((ITamedCreeper)(Object) creeper).friendcreeper$isSitting();
-    }
 }
